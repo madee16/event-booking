@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import tn.iit.eventbooking.eventservice.dto.EventDTO;
 import tn.iit.eventbooking.eventservice.exception.BadRequestException;
+import tn.iit.eventbooking.eventservice.exception.ConflictException;
 import tn.iit.eventbooking.eventservice.exception.ResourceNotFoundException;
 import tn.iit.eventbooking.eventservice.model.Event;
 import tn.iit.eventbooking.eventservice.repository.EventRepository;
@@ -78,6 +79,17 @@ class EventServiceTests {
     }
 
     @Test
+    void createThrowsConflictWhenTitleAndDateAlreadyExist() {
+        EventDTO dto = new EventDTO(null, "DevFest Tunis", "2026-12-20", "IIT", 100, null);
+        when(eventRepository.existsByTitleAndDate("DevFest Tunis", "2026-12-20")).thenReturn(true);
+
+        ConflictException ex = assertThrows(ConflictException.class, () -> eventService.create(dto));
+
+        assertEquals("Event DevFest Tunis on 2026-12-20 already exists", ex.getMessage());
+        verify(eventRepository, never()).save(any(Event.class));
+    }
+
+    @Test
     void findAllReturnsAllEvents() {
         List<Event> events = new ArrayList<>();
         events.add(event(1L, "DevFest Tunis", 100, 80));
@@ -128,15 +140,29 @@ class EventServiceTests {
     }
 
     @Test
-    void updateThrowsBadRequestWhenNewCapacityIsLessThanRemainingSeats() {
+    void updateClampsRemainingSeatsWhenCapacityIsLoweredWithoutRemainingSeats() {
         Event existing = event(1L, "DevFest Tunis", 100, 80);
         when(eventRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(eventRepository.save(any(Event.class))).thenAnswer(call -> call.getArgument(0));
 
         EventDTO dto = new EventDTO(null, "DevFest Tunis", "2026-12-20", "IIT", 50, null);
+        EventDTO updated = eventService.update(1L, dto);
 
-        BadRequestException ex = assertThrows(BadRequestException.class, () -> eventService.update(1L, dto));
+        assertEquals(50, updated.getCapacity().intValue());
+        assertEquals(50, updated.getRemainingSeats().intValue());
+    }
 
-        assertEquals("Remaining seats cannot exceed capacity", ex.getMessage());
+    @Test
+    void updateThrowsConflictWhenAnotherEventHasSameTitleAndDate() {
+        Event existing = event(1L, "Old Title", 100, 60);
+        when(eventRepository.findById(1L)).thenReturn(Optional.of(existing));
+        when(eventRepository.existsByTitleAndDateAndIdNot("DevFest Tunis", "2026-12-20", 1L)).thenReturn(true);
+
+        EventDTO dto = new EventDTO(null, "DevFest Tunis", "2026-12-20", "IIT", 100, null);
+
+        ConflictException ex = assertThrows(ConflictException.class, () -> eventService.update(1L, dto));
+
+        assertEquals("Event DevFest Tunis on 2026-12-20 already exists", ex.getMessage());
         verify(eventRepository, never()).save(any(Event.class));
     }
 
