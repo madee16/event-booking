@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import tn.iit.eventbooking.eventservice.dto.EventDTO;
 import tn.iit.eventbooking.eventservice.exception.BadRequestException;
+import tn.iit.eventbooking.eventservice.exception.ConflictException;
 import tn.iit.eventbooking.eventservice.exception.GlobalExceptionHandler;
 import tn.iit.eventbooking.eventservice.exception.ResourceNotFoundException;
 import tn.iit.eventbooking.eventservice.service.EventService;
@@ -113,6 +114,19 @@ class EventControllerTests {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.message").value("Remaining seats cannot exceed capacity"));
+    }
+
+    @Test
+    void createReturns409WhenEventAlreadyExists() throws Exception {
+        when(eventService.create(any(EventDTO.class)))
+                .thenThrow(new ConflictException("Event DevFest Tunis on 2026-12-20 already exists"));
+
+        mockMvc.perform(post("/api/events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"DevFest Tunis\",\"date\":\"2026-12-20\",\"location\":\"IIT\",\"capacity\":100}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Event DevFest Tunis on 2026-12-20 already exists"));
     }
 
     @Test

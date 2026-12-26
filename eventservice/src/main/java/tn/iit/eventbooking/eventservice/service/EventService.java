@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import tn.iit.eventbooking.eventservice.dto.EventDTO;
 import tn.iit.eventbooking.eventservice.exception.BadRequestException;
+import tn.iit.eventbooking.eventservice.exception.ConflictException;
 import tn.iit.eventbooking.eventservice.exception.ResourceNotFoundException;
 import tn.iit.eventbooking.eventservice.model.Event;
 import tn.iit.eventbooking.eventservice.repository.EventRepository;
@@ -35,13 +36,19 @@ public class EventService {
     }
 
     public EventDTO create(EventDTO dto) {
+        String title = dto.getTitle().trim();
+        String date = dto.getDate().trim();
+        if (eventRepository.existsByTitleAndDate(title, date)) {
+            throw new ConflictException("Event " + title + " on " + date + " already exists");
+        }
+
         int capacity = dto.getCapacity();
         int remainingSeats = dto.getRemainingSeats() != null ? dto.getRemainingSeats() : capacity;
         validateSeats(capacity, remainingSeats);
 
         Event event = new Event(
-                dto.getTitle().trim(),
-                dto.getDate().trim(),
+                title,
+                date,
                 dto.getLocation().trim(),
                 capacity,
                 remainingSeats
@@ -52,14 +59,20 @@ public class EventService {
 
     public EventDTO update(Long id, EventDTO dto) {
         Event existing = findEvent(id);
+        String title = dto.getTitle().trim();
+        String date = dto.getDate().trim();
+        if (eventRepository.existsByTitleAndDateAndIdNot(title, date, id)) {
+            throw new ConflictException("Event " + title + " on " + date + " already exists");
+        }
+
         int capacity = dto.getCapacity();
         int remainingSeats = dto.getRemainingSeats() != null
                 ? dto.getRemainingSeats()
-                : existing.getRemainingSeats();
+                : Math.min(existing.getRemainingSeats(), capacity);
         validateSeats(capacity, remainingSeats);
 
-        existing.setTitle(dto.getTitle().trim());
-        existing.setDate(dto.getDate().trim());
+        existing.setTitle(title);
+        existing.setDate(date);
         existing.setLocation(dto.getLocation().trim());
         existing.setCapacity(capacity);
         existing.setRemainingSeats(remainingSeats);
