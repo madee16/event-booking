@@ -34,39 +34,20 @@ Clients never call a business service directly — all traffic enters through `a
 
 ## Prerequisites
 
-- Docker Desktop running
-- Java 21 or newer
-- Maven wrapper (included in each service folder; internet access is needed for the first build)
+- Docker Desktop running (internet access is needed for the first build)
+- Optional: Java 21 or newer, only if you run the services from IntelliJ instead of Docker (the Maven wrapper is included in each service folder)
 
-## Build the jars and start with Docker
+## Start with Docker (one command)
 
-Build the four service jars before starting Docker Compose (each `Dockerfile` copies `target/*.jar`).
+Each `Dockerfile` is multi-stage: a first stage builds the jar with Maven inside Docker (`eclipse-temurin:21-jdk`, using the Maven wrapper of the service), and the final stage runs it on `eclipse-temurin:21-jre`. No local Java, Maven or pre-built jar is needed.
 
-**Windows (PowerShell / CMD):**
-
-```powershell
-cd userservice; .\mvnw.cmd clean package -DskipTests; cd ..
-cd eventservice; .\mvnw.cmd clean package -DskipTests; cd ..
-cd bookingservice; .\mvnw.cmd clean package -DskipTests; cd ..
-cd gatewayapi; .\mvnw.cmd clean package -DskipTests; cd ..
-```
-
-**Linux / macOS:**
-
-```bash
-(cd userservice && ./mvnw clean package -DskipTests)
-(cd eventservice && ./mvnw clean package -DskipTests)
-(cd bookingservice && ./mvnw clean package -DskipTests)
-(cd gatewayapi && ./mvnw clean package -DskipTests)
-```
-
-Then start the full stack from the repository root:
+From the repository root:
 
 ```bash
 docker compose up --build
 ```
 
-Use `docker compose up --build -d` to run in detached mode. The first build and startup take a few minutes while base images and Maven dependencies are downloaded.
+Use `docker compose up --build -d` to run in detached mode. The first build and startup take a few minutes while base images and Maven dependencies are downloaded; later builds reuse the Docker cache. Local `target/` folders are ignored (each service has a `.dockerignore`).
 
 ## Test through the gateway
 
